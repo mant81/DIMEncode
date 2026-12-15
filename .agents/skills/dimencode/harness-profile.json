@@ -1,0 +1,115 @@
+{
+  "schema": "harness-profile/1",
+  "factory_version": "unknown",
+  "mode": "new",
+  "at": "2026-12-15T03:45:21Z",
+  "scan": {
+    "runtime": {
+      "agy": "absent",
+      "claude": "absent",
+      "codex": "0.172.0-alpha.2",
+      "gemini": "absent"
+    },
+    "signals": [
+      "tests"
+    ],
+    "at": "2026-12-15T03:45:21Z"
+  },
+  "answers": {
+    "completion": {
+      "value": [
+        "tests-pass",
+        "artifacts-present"
+      ],
+      "source": "assumed",
+      "at": "2026-12-15T03:45:21Z",
+      "default": [
+        "tests-pass",
+        "artifacts-present"
+      ],
+      "recommended": [],
+      "why": null,
+      "options_incomplete": false,
+      "other": null
+    },
+    "irreversible": {
+      "value": [
+        "unknown"
+      ],
+      "source": "assumed",
+      "at": "2026-12-15T03:45:21Z",
+      "default": [
+        "unknown"
+      ],
+      "recommended": [],
+      "why": null,
+      "options_incomplete": false,
+      "other": null
+    },
+    "cost": {
+      "value": [
+        "error-worse"
+      ],
+      "source": "assumed",
+      "at": "2026-12-15T03:45:21Z",
+      "default": [
+        "error-worse"
+      ],
+      "recommended": [],
+      "why": null,
+      "options_incomplete": false,
+      "other": null
+    },
+    "approval": {
+      "value": [
+        "before:unknown",
+        "ladder"
+      ],
+      "source": "assumed",
+      "at": "2026-12-15T03:45:21Z",
+      "default": [
+        "before:unknown",
+        "ladder"
+      ],
+      "recommended": [],
+      "why": null,
+      "options_incomplete": false,
+      "other": null
+    },
+    "assets": {
+      "value": [
+        "reuse"
+      ],
+      "source": "assumed",
+      "at": "2026-12-15T03:45:21Z",
+      "default": [
+        "reuse"
+      ],
+      "recommended": [],
+      "why": null,
+      "options_incomplete": false,
+      "other": null,
+      "scanned": {
+        "agents": [],
+        "skills": []
+      }
+    },
+    "egress": {
+      "value": [
+        "allow-listed"
+      ],
+      "source": "assumed",
+      "at": "2026-12-15T03:45:21Z",
+      "default": [
+        "allow-listed"
+      ],
+      "recommended": [],
+      "why": null,
+      "options_incomplete": false,
+      "other": null,
+      "scanned": [
+        "codex"
+      ]
+    }
+  }
+}

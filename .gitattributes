@@ -1,0 +1,5 @@
+licenses/*.txt -text
+*.sh text eol=lf
+*.mjs text eol=lf
+.agents/skills/** text eol=lf
+.claude/skills/** text eol=lf

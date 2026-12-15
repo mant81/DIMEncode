@@ -1,0 +1,4 @@
+set -eu
+meson setup dav1d-build dav1d --cross-file cross.ini --prefix="$PWD/prefix" --libdir=lib --buildtype=release --default-library=static -Denable_tests=false -Denable_tools=false -Denable_docs=false
+meson compile -C dav1d-build -j2
+meson install -C dav1d-build

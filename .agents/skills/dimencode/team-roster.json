@@ -1,0 +1,5 @@
+{"schema":"team-roster/1","mode":"sub","agents":[
+{"name":"dimencode","role":"개발 조율","run":"orchestrator","placed":false},
+{"name":"media-engine","role":"압축 엔진 및 파일 안전성 구현","run":"sub-oneshot"},
+{"name":"desktop-ui","role":"WPF 사용자 화면 구현","run":"sub-oneshot"},
+{"name":"media-qa","role":"무결성 및 회귀 테스트 검증","run":"sub-oneshot"}]}

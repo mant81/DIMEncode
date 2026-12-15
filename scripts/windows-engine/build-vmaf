@@ -1,0 +1,5 @@
+set -eu
+command -v xxd >/dev/null
+meson setup vmaf-build vmaf/libvmaf --cross-file cross.ini --prefix="$PWD/prefix" --libdir=lib --buildtype=release --default-library=static -Denable_tests=false -Denable_tools=false -Denable_docs=false -Denable_float=true -Dbundled_winpthreads=false
+meson compile -C vmaf-build -j2
+meson install -C vmaf-build

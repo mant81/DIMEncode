@@ -1,0 +1,6 @@
+DIMEncode Windows x64 내부 검증용 / Internal testing only
+상업 배포 및 외부 전달 검토 미완료. Windows .NET 10 Desktop Runtime x64 필요.
+DIMEncode 자체 코드의 MIT 조건은 LICENSE에 있습니다.
+FFmpeg 및 FFprobe는 독립 실행 파일이며 LGPLv3 이상 조건이 적용됩니다.
+엔진과 외부 구성요소 고지는 licenses, 소스 및 빌드 절차는 sources에 있습니다.
+Linux의 비어 있는 빌드 폴더에서 bash /path/to/sources/build.sh /path/to/sources 로 빌드합니다.
