@@ -1,5 +1,6 @@
 """Assemble an internal test bundle only, without changing the release allowlist."""
 import hashlib
+import notices
 import re
 import shutil
 import subprocess
@@ -35,10 +36,11 @@ def assemble(root):
     for name in ["sources.lock", "cross.ini", "build.sh", "build-svt", "build-vmaf", "build-dav1d", "build-ffmpeg"]:
         shutil.copyfile(recipe / name, sources / name)
 
+    (root / "licenses").mkdir()
     for notice in ["ffmpeg/LICENSE.md", "ffmpeg/COPYING.LGPLv3", "ffmpeg/COPYING.GPLv3",
                    "svt/LICENSE.md", "svt/LICENSE-BSD2.md", "svt/PATENTS.md",
                    "svt/third_party/fastfeat/LICENSE", "svt/third_party/safestringlib/LICENSE",
-                   "vmaf/LICENSE", "dav1d/COPYING"]:
+                   "vmaf/LICENSE", "dav1d/COPYING", "dav1d/doc/PATENTS"]:
         shutil.copyfile(build / notice, root / "licenses" / notice.replace("/", "-"))
 
     svm = (build / "vmaf/libvmaf/src/svm.h").read_text().split("*/", 1)[0]
@@ -84,6 +86,8 @@ def assemble(root):
             sys.exit(f"Unexpected binary: {binary}")
         shutil.copyfile(binary, engine / program)
     shutil.copyfile(recipe / "INTERNAL.txt", root / "INTERNAL.txt")
+    shutil.copyfile(recipe / "THIRD-PARTY-NOTICES.txt", root / "THIRD-PARTY-NOTICES.txt")
+    notices.check(root)
     with (root / "SHA256SUMS").open("w", newline="\n") as manifest:
         for path in sorted(root.rglob("*")):
             if path.is_file() and path.name != "SHA256SUMS":

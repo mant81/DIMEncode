@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -42,8 +44,8 @@ public partial class MainWindow : Window
 
     private void Folders(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Multiselect = true, Title = "하위 폴더를 포함해 추가" };
-        if (dialog.ShowDialog(this) == true) Import(dialog.FolderNames);
+        var paths = PickFolders("하위 폴더를 포함해 추가", true);
+        if (paths.Length > 0) Import(paths);
     }
 
     private void Receive(object sender, DragEventArgs e)
@@ -59,11 +61,21 @@ public partial class MainWindow : Window
             || dir.Name.StartsWith(".dimencode-", StringComparison.OrdinalIgnoreCase)
             || dir.Name.Equals("compressed", StringComparison.OrdinalIgnoreCase)
             || dir.FullName.Equals(excluded, StringComparison.OrdinalIgnoreCase)) yield break;
-        var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
-        foreach (var file in dir.EnumerateFiles("*.mp4", options))
-            if (!file.Name.Contains(".partial.", StringComparison.OrdinalIgnoreCase)) yield return file.FullName;
-        foreach (var child in dir.EnumerateDirectories("*", options))
-            foreach (var file in Expand(child.FullName, excluded)) yield return file;
+        FileSystemInfo[] entries;
+        try { entries = dir.GetFileSystemInfos(); }
+        catch (UnauthorizedAccessException) { yield break; }
+        catch (DirectoryNotFoundException) { yield break; }
+        foreach (var entry in entries)
+        {
+            if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+            if (entry is DirectoryInfo child)
+            {
+                foreach (var file in Expand(child.FullName, excluded)) yield return file;
+            }
+            else if (entry.Extension.Equals(".mp4", StringComparison.OrdinalIgnoreCase)
+                && entry.Name.IndexOf(".partial.", StringComparison.OrdinalIgnoreCase) < 0)
+                yield return entry.FullName;
+        }
     }
 
     private async void Import(string[] paths)
@@ -75,11 +87,11 @@ public partial class MainWindow : Window
             var output = destination;
             var files = await Task.Run(() => paths.SelectMany(p => Expand(p, output)).ToArray());
             var added = 0;
-            foreach (var batch in files.Chunk(32))
+            for (int offset = 0; offset < files.Length; offset += 32)
             {
                 if (closing) return;
                 var count = queue.Jobs.Count;
-                foreach (var file in batch) queue.Add(file);
+                for (int i = offset; i < Math.Min(offset + 32, files.Length); i++) queue.Add(files[i]);
                 added += queue.Jobs.Count - count;
                 await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             }
@@ -126,8 +138,8 @@ public partial class MainWindow : Window
 
     private void Choose(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "결과 저장 위치 선택" };
-        if (dialog.ShowDialog(this) == true) Location.Text = destination = dialog.FolderName;
+        var paths = PickFolders("결과 저장 위치 선택", false);
+        if (paths.Length > 0) Location.Text = destination = paths[0];
     }
 
     private void Reset(object sender, RoutedEventArgs e)
@@ -136,11 +148,18 @@ public partial class MainWindow : Window
         Location.Text = "원본 폴더 아래 compressed";
     }
 
+    private void Notices(object sender, RoutedEventArgs e)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "licenses");
+        if (Directory.Exists(path)) Open(path);
+        else Notice.Text = "엔진 고지 폴더가 없습니다. 전체 패키지를 확인하세요.";
+    }
+
     private void OpenFolder(object sender, RoutedEventArgs e)
     {
         var result = (Table.SelectedItem as Job)?.Output ?? queue.Jobs.LastOrDefault(j => j.Output != null)?.Output;
         var path = result == null ? destination : Path.GetDirectoryName(result.Path);
-        if (Directory.Exists(path)) Open(path);
+        if (path != null && Directory.Exists(path)) Open(path);
         else Notice.Text = "저장된 결과 폴더가 없습니다.";
     }
 
@@ -159,5 +178,93 @@ public partial class MainWindow : Window
     {
         if (((TextBlock)sender).DataContext is Job { State: Stage.Skipped or Stage.Failed } job)
             MessageBox.Show(this, job.Detail, $"{job.Name} · {job.Status}");
+    }
+
+    private string[] PickFolders(string title, bool multiple)
+    {
+        const uint pickFolders = 0x20, forceFileSystem = 0x40, allowMultiSelect = 0x200;
+        const int cancelled = unchecked((int)0x800704C7);
+        IFileOpenDialog? dialog = null;
+        try
+        {
+            dialog = (IFileOpenDialog)Activator.CreateInstance(Type.GetTypeFromCLSID(
+                new Guid("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7"), true));
+            dialog.GetOptions(out var options);
+            dialog.SetOptions(options | pickFolders | forceFileSystem | (multiple ? allowMultiSelect : 0u));
+            dialog.SetTitle(title);
+            int status = dialog.Show(new WindowInteropHelper(this).Handle);
+            if (status == cancelled) return Array.Empty<string>();
+            Marshal.ThrowExceptionForHR(status);
+            dialog.GetResults(out var items);
+            try
+            {
+                items.GetCount(out var count);
+                var paths = new string[count];
+                for (uint i = 0; i < count; i++)
+                {
+                    items.GetItemAt(i, out var item);
+                    try { item.GetDisplayName(0x80058000, out paths[i]); } // SIGDN_FILESYSPATH
+                    finally { Marshal.ReleaseComObject(item); }
+                }
+                return paths;
+            }
+            finally { Marshal.ReleaseComObject(items); }
+        }
+        catch (COMException ex)
+        {
+            MessageBox.Show(this, ex.Message, title);
+            return Array.Empty<string>();
+        }
+        finally { if (dialog != null) Marshal.ReleaseComObject(dialog); }
+    }
+
+    // Keep unused shell slots in their native vtable order (shobjidl_core.h).
+    [ComImport, Guid("D57C7288-D4AD-4768-BE02-9D969532D960"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IFileOpenDialog
+    {
+        [PreserveSig] int Show(IntPtr owner);
+        void SetFileTypes();
+        void SetFileTypeIndex();
+        void GetFileTypeIndex();
+        void Advise();
+        void Unadvise();
+        void SetOptions(uint options);
+        void GetOptions(out uint options);
+        void SetDefaultFolder();
+        void SetFolder();
+        void GetFolder();
+        void GetCurrentSelection();
+        void SetFileName();
+        void GetFileName();
+        void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string title);
+        void SetOkButtonLabel();
+        void SetFileNameLabel();
+        void GetResult();
+        void AddPlace();
+        void SetDefaultExtension();
+        void Close();
+        void SetClientGuid();
+        void ClearClientData();
+        void SetFilter();
+        void GetResults(out IShellItemArray items);
+    }
+
+    [ComImport, Guid("B63EA76D-1F85-456F-A19C-48159EFA858B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellItemArray
+    {
+        void BindToHandler();
+        void GetPropertyStore();
+        void GetPropertyDescriptionList();
+        void GetAttributes();
+        void GetCount(out uint count);
+        void GetItemAt(uint index, out IShellItem item);
+    }
+
+    [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellItem
+    {
+        void BindToHandler();
+        void GetParent();
+        void GetDisplayName(uint format, [MarshalAs(UnmanagedType.LPWStr)] out string path);
     }
 }

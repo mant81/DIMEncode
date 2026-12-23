@@ -49,6 +49,7 @@
  <DockPanel Margin="26,22">
   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
    <TextBlock DockPanel.Dock="Right" Text="●   오프라인 모드" VerticalAlignment="Center" Foreground="#087668"/>
+   <Button DockPanel.Dock="Right" Content="오픈소스 고지" Click="Notices" Margin="0,0,18,0"/>
    <Border Background="#255EE4" CornerRadius="9" Width="37" Height="37" Margin="0,0,11,0">
     <Path Data="M0,0 L14,9 L0,18 Z" Fill="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
    </Border>

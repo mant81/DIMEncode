@@ -6,10 +6,10 @@
 | 문서 버전 | v1.0 |
 | 작성일 | 2026-12-15 |
 | 제품 유형 | Windows 자동 동영상 압축 프로그램 |
-| 개발 기술 | C# / WPF / MVVM / .NET LTS (제안) |
-| 압축 엔진 | FFmpeg CLI |
-| 분석 엔진 | FFprobe CLI |
-| 지원 환경 | Windows 10 / 11 x64 (지원 버전 별도 검증) |
+| 개발 기술 | C# / WPF / MVVM / .NET Framework 4.8.1 |
+| 압축 엔진 | 자체 H.264 인코더 |
+| 분석 엔진 | mp4ff |
+| 지원 환경 | Windows 11 22H2 이상 x64 |
 | 배포 대상 | 개인 및 기업, 상업적 배포 |
 | 네트워크 | 완전 오프라인 동작 |
 | 실행 파일 | DIMEncode.exe |
@@ -42,7 +42,7 @@
 | F-003 | 폴더 단위 파일 추가 | 필수 |
 | F-004 | 드래그 앤 드롭 | 필수 |
 | F-005 | 목록 선택 및 제거 | 필수 |
-| F-006 | FFprobe 원본 분석 | 필수 |
+| F-006 | mp4ff 원본 분석 | 필수 |
 | F-007 | 압축 조건 자동 결정 | 필수 |
 | F-008 | FIFO 순차 압축 | 필수 |
 | F-009 | 파일별 진행률 | 필수 |
@@ -65,9 +65,9 @@
 ```mermaid
 flowchart TD
     UI[DIMEncode WPF / MVVM] --> Q[FIFO 작업 관리자]
-    Q --> P[FFprobe 원본 분석]
+    Q --> P[mp4ff 원본 분석]
     P --> O[자동 압축 최적화]
-    O --> E[FFmpeg 인코딩]
+    O --> E[자체 H.264 인코딩]
     E --> V[화질 및 무결성 검증]
     V -->|통과| S[안전한 결과 저장]
     V -->|품질 미달 / 재시도 가능| O
@@ -82,7 +82,7 @@ flowchart TD
 | DIMEncode.App | 화면, 명령, ViewModel |
 | DIMEncode.Core | 작업 모델, 인터페이스, 정책 |
 | DIMEncode.Engine | 분석, 압축, 검증, 파일 안전성 |
-| FFmpeg / FFprobe | 독립 EXE 프로세스 |
+| mf-h264.exe / mp4-h264.exe | 독립 EXE 프로세스 |
 | Task / CancellationToken | UI 비동기 처리 및 취소 |
 | 로컬 로그 | 오류 및 검증 결과 기록 |
 
@@ -161,7 +161,7 @@ flowchart TD
 ### 6.1 원본 분석
 
 ```bat
-ffprobe.exe -v error -show_format -show_streams -show_chapters -of json "input.mp4"
+mp4-h264.exe probe "input.mp4"
 ```
 
 수집 항목: 크기, 재생 시간, 코덱, 해상도, 프레임레이트, 비트레이트, 픽셀 형식, 비트 깊이, 색 공간, 색 범위, 색 원색, 전달 특성, 화면 비율, 회전, HDR 및 side data, 모든 오디오/자막/데이터 스트림, 챕터, 타임스탬프. 프레임 수 및 프레임별 시간 정보가 필요하면 별도 분석한다.
@@ -170,9 +170,9 @@ ffprobe.exe -v error -show_format -show_streams -show_chapters -of json "input.m
 
 | 후보 | 정책 |
 |---|---|
-| AV1 / SVT-AV1 | LGPL 빌드 기반 우선 검토 |
+| AV1 | 사용하지 않음 |
 | H.265 / HEVC | 기존 HandBrake 비교 기준 및 후보 |
-| H.264 | 호환성 비교 후보 |
+| H.264 | 자체 Constrained Baseline 인코더 |
 | GPU 인코딩 | 화질과 용량이 기준을 충족할 때만 적용 |
 
 최종 코덱은 압축 효율, 속도, 대상 Windows 재생 환경, 특허 및 배포 라이선스 검증 후 확정한다. 최종 코덱을 사용자가 선택하지 않는다. 기존 고압축 영상이나 호환성을 보장할 수 없는 경우 건너뛸 수 있다.
@@ -194,24 +194,15 @@ ffprobe.exe -v error -show_format -show_streams -show_chapters -of json "input.m
 
 영상 시작/중간/끝, 움직임이 많은 구간, 장면 변화, 작은 글자 등 대표 구간을 선정한다. 샘플 결과로 화질 및 예상 절감률을 평가한다. 전체 인코딩은 최대 3회 시도(초기 제안)하며, 실패 시 압축 강도를 낮춘다. 품질 기준을 완화하여 강제로 완료하지 않는다. 최종 검증을 통과할 수 없다면 결과를 폐기한다.
 
-### 6.5 FFmpeg 명령 예시
-
-일반적인 단일 영상 스트림 SDR MP4를 위한 PoC 예시이다. 실제 명령은 분석 결과에 따라 생성한다.
+### 6.5 Store 검증판 명령
 
 ```bat
-ffmpeg.exe ^
--hide_banner -nostdin -n ^
--noautorotate -i "input.mp4" ^
--map 0 -map_metadata 0 -map_chapters 0 ^
--c copy -c:v:0 libsvtav1 ^
--crf 24 -preset 6 ^
--fps_mode:v:0 passthrough ^
--movflags +faststart ^
--progress pipe:1 -nostats ^
-"output.partial.mp4"
+mf-h264.exe encode input.mp4 video.mp4 550000
+mp4-h264.exe mux input.mp4 video.mp4 output.partial.mp4
+mf-h264.exe quality input.mp4 output.partial.mp4
 ```
 
-CRF 24 및 preset 6은 시험값이다. 회전, 픽셀 형식, 색상, 복수 영상 스트림, 타임스탬프 및 특수 스트림은 별도 정책이 필요하다. 지원하지 않는 입력에 이 명령을 일괄 적용하지 않는다.
+현재 검증판은 입력 영상 비트레이트의 55%, 75%, 90% 순서로 재시도한다. 사전 샘플 최적화는 미구현이다.
 
 ## 7. 화질 및 무결성 검증 (최우선)
 
@@ -233,12 +224,7 @@ CRF 24 및 preset 6은 시험값이다. 회전, 픽셀 형식, 색상, 복수 �
 
 ### 7.1 전체 디코딩 검사
 
-```bat
-ffmpeg.exe -v error -xerror -err_detect explode ^
--i "output.partial.mp4" -map 0:v -map 0:a? -f null NUL
-```
-
-원본에도 대응하는 검사를 수행한다. 종료 코드와 오류 출력을 확인한다. 전체 디코딩 검사는 재생 손상 검출의 일부이며 화질 동일성을 증명하지 않는다.
+Media Foundation으로 원본 영상과 최종 H.264 영상의 프레임을 전부 디코딩한다. MP4 조립 후 샘플 테이블과 페이로드 해시를 검증한다. 현재 AAC는 복사하며 전체 디코딩 검사는 남아 있다.
 
 ### 7.2 화질 비교
 
@@ -263,7 +249,7 @@ ffmpeg.exe -v error -xerror -err_detect explode ^
 
 ## 8. 작업 대기열 및 상태
 
-동시에 처리하는 파일은 1개로 제한한다. FFmpeg 자체 멀티스레드는 허용한다. 100개 또는 1,000개 등록 시에도 FIFO 순서를 유지한다.
+동시에 처리하는 파일은 1개로 제한한다. Windows H.264 자체 멀티스레드는 허용한다. 100개 또는 1,000개 등록 시에도 FIFO 순서를 유지한다.
 
 | 상태 코드 | UI | 의미 |
 |---|---|---|
@@ -282,17 +268,7 @@ ffmpeg.exe -v error -xerror -err_detect explode ^
 
 ## 9. 진행률
 
-FFmpeg `-progress pipe:1`의 key=value 출력을 비동기 파싱한다.
-
-```text
-frame=12480
-fps=82.4
-out_time_us=416000000
-speed=2.74x
-progress=continue
-```
-
-인코딩 진행률 = 처리된 영상 시간 / 원본 영상 시간 × 100. 시작 타임스탬프를 보정하고 값은 0~100 범위로 제한한다. 시간 정보가 불확실하면 가짜 퍼센트 대신 처리 중 상태를 표시한다.
+mf-h264.exe의 frame=N 출력을 입력 프레임 수로 나누어 진행률을 계산한다.
 
 | 단계 | 파일별 표시 범위 (초기값) |
 |---|---:|
@@ -400,8 +376,8 @@ DIMEncode/
 │   │   ├── Interfaces/
 │   │   └── Policies/
 │   └── DIMEncode.Engine/
-│       ├── FFmpegService.cs
-│       ├── FFprobeService.cs
+│       ├── Encoder.cs
+│       ├── Tools.cs
 │       ├── CompressionOptimizer.cs
 │       ├── CompressionService.cs
 │       ├── QualityValidator.cs
@@ -411,11 +387,11 @@ DIMEncode/
 │       ├── ProcessManager.cs
 │       └── FileSafetyManager.cs
 ├── engine/
-│   ├── ffmpeg.exe
-│   ├── ffprobe.exe
+│   ├── mf-h264.exe
+│   ├── mp4-h264.exe
 │   └── models/
 ├── licenses/
-│   ├── FFmpeg-LICENSE.txt
+│   ├── NOTICE.txt
 │   ├── ThirdPartyNotices.txt
 │   ├── BUILD-CONFIG.txt
 │   └── SOURCE.txt
@@ -437,7 +413,7 @@ DIMEncode/
 | E002 | 지원하지 않는 파일 형식 |
 | E003 | 원본 영상 손상 |
 | E004 | 영상 분석 실패 |
-| E005 | FFmpeg 실행 실패 |
+| E005 | 코덱 실행 실패 |
 | E006 | 인코딩 실패 |
 | E007 | 출력 파일 생성/저장 실패 |
 | E008 | 영상 디코딩 오류 |
@@ -476,32 +452,22 @@ DIMEncode/
 | NF-015 | 로그 | 로컬 보관, 크기 제한 |
 | NF-016 | 그리드 | 가상화 적용 |
 
-`ProcessStartInfo.ArgumentList`를 이용해 인자를 전달하고 `UseShellExecute=false`를 사용한다. stdout/stderr를 동시에 읽어 교착을 방지한다. 실행 파일 경로는 신뢰된 배포 위치로 고정한다. 취소 및 종료 시 프로세스 트리를 정리한다. 로컬 로그에는 필요한 최소 정보만 저장한다.
+Windows 인자 인용 규칙에 따라 각 인자를 이스케이프해 `ProcessStartInfo.Arguments`로 전달하고 `UseShellExecute=false`를 사용한다. stdout/stderr를 동시에 읽어 교착을 방지한다. 실행 파일 경로는 신뢰된 배포 위치로 고정한다. 취소 및 종료 시 프로세스 트리를 정리한다. 로컬 로그에는 필요한 최소 정보만 저장한다.
 
 ## 16. 라이선스 및 상업적 배포
 
-FFmpeg는 기업용 및 상업적 사용이 가능하지만 배포 구성별 라이선스 의무와 코덱 특허를 별도로 검토해야 한다.
+DIMEncode 자체 코드는 MIT로 제공한다. Store 검증판에는 FFmpeg와 FFprobe를 넣지 않는다. mp4ff, VMAF 및 런타임 고지는 별도로 제공한다.
 
-- LGPL 기반 빌드를 우선하며 초기 배포본에서 GPL 및 nonfree 구성 요소를 제외한다.
-- FFmpeg/FFprobe를 일반적인 CLI 명령으로 호출하는 독립 프로세스로 구성한다.
-- DIMEncode 자체 코드는 MIT 라이선스로 제공한다. 배포 시 저작권 및 허가 고지를 포함하며, 외부 구성요소의 라이선스와 특허 조건은 별도로 검토한다.
-- 배포 바이너리에 대응하는 소스, 빌드 스크립트 및 라이선스가 요구하는 자료의 제공 의무를 이행한다.
-- 저작권 및 라이선스 고지, 제3자 라이브러리 및 VMAF 모델 라이선스를 확인한다.
-- x264/x265의 일반 GPL 빌드를 최종 LGPL 배포본에 포함하지 않는다.
-- AV1 역시 제3자 특허 주장 가능성이 있으므로 로열티 비용이 반드시 없다고 단정하지 않는다.
-- 바이너리 버전, 해시, 빌드 옵션 및 구성 요소 목록을 관리한다.
+### 저작권 문제 발생 시 자체 개발 원칙
 
-```bat
-ffmpeg.exe -L
-ffmpeg.exe -buildconf
-ffmpeg.exe -encoders
-ffmpeg.exe -filters
-```
+- 사용 및 재배포 권리가 확인되고 고지 등 라이선스 의무를 충족할 수 있는 구성요소는 유지한다. 누락된 고지는 원문을 보완하고 실제 배포 파일에서 검증한다.
+- 출처나 이용 권한이 불명확하면 해당 구성요소의 배포를 보류한다. 필요한 권리를 확보할 수 없거나 배포 조건을 충족할 수 없으면 해당 부분만 공개 규격과 독립 설계로 직접 구현한다. 기존 제3자 코드나 모델을 복사하거나 번역해 자체 코드로 간주하지 않는다.
+- 교체 후 의존성 및 고지를 재검토하고 압축률, 화질, 음성 동기화, 원본 보존과 스마트폰 기본 재생을 회귀 검증한다. 품질 합격 기준 변경은 별도 결정한다.
+- 특허 적용 여부는 직접 구현한 경우에도 별도 검토한다. [자체 개발 타당성](DIMEncode/in-house-feasibility.md)을 참고한다.
 
 ### 배포 승인 체크리스트
 
-- [ ] LGPL 라이선스 및 전체 구성 요소 확인
-- [ ] `--enable-gpl`, `--enable-nonfree` 제외 확인
+- [ ] 실제 패키지의 전체 구성 요소 및 파일별 고지 검토
 - [ ] 대응 소스 제공 의무 충족
 - [ ] 라이선스 고지 및 제3자 공지 포함
 - [ ] VMAF 라이브러리 및 모델 사용/배포 조건 검토
@@ -551,14 +517,14 @@ ffmpeg.exe -filters
 
 ### 17.3 성능 PoC
 
-기존 HandBrakeCLI 1.9.2 명령의 `x265 RF 26 / medium / AAC 128 kbps`를 기준선으로 사용한다. FFmpeg H.265, SVT-AV1, GPU 후보를 동일 원본으로 비교한다. 오디오 복사와 AAC 재인코딩의 차이를 분리하여 영상 압축 효율도 측정한다.
+기존 HandBrakeCLI 1.9.2 명령의 `x265 RF 26 / medium / AAC 128 kbps`를 기준선으로 사용한다. FFmpeg H.265, Windows H.264, GPU 후보를 동일 원본으로 비교한다. 오디오 복사와 AAC 재인코딩의 차이를 분리하여 영상 압축 효율도 측정한다.
 
 측정 항목: 결과 용량, 절감률, 전체 소요 시간(샘플 및 검증 포함), VMAF, SSIM, 구간별 저하, 프레임/오디오 보존, CPU/GPU/메모리 사용량, 재생 호환성. 실제 측정 전 특정 압축률을 제품 성능으로 보장하지 않는다.
 
 ## 18. 개발 단계
 
 1. **PoC:** LGPL 빌드 확보, 인코더 비교, 화질 기준/속도/호환성 검증.
-2. **핵심 엔진:** FFprobe, 순차 대기열, FFmpeg, 진행률, 취소, 재시도.
+2. **핵심 엔진:** mp4ff, 순차 대기열, Windows H.264, 진행률, 취소, 재시도.
 3. **안전성:** 파일 보호, 전체 디코딩, 화질/스트림 검사, 결과 저장.
 4. **GUI:** 단일 화면, 파일 추가, 그리드, 퍼센트, 결과 및 오류 표시.
 5. **통합 및 배포:** 대량 작업, 폐쇄망, 라이선스, 설치 프로그램 검증.
@@ -575,10 +541,10 @@ ffmpeg.exe -filters
 | 사용자 압축 설정 없음 | 확정 |
 | 다중 파일 순차 압축 및 그리드 진행 퍼센트 | 확정 |
 | 영상 품질 및 무결성 우선 | 확정 |
-| FFmpeg 기반 | 확정 |
+| 자체 인코딩 + Media Foundation 디코딩 + mp4ff 조립 | 확정 |
 | 원본 보존 / 폐쇄망 / 기업용 배포 | 설계 기준 |
-| C# / WPF / .NET LTS | 제안 |
-| AV1 우선 검토 | 최종 코덱 미확정 |
+| C# / WPF / .NET Framework 4.8.1 | 확정 |
+| Windows H.264 | 내부 시험용, 출시 권리 미확인 |
 | VMAF 97 / SSIM 0.99 | 초기 목표, 미검증 |
 | 최소 절감률 5% | 초기 제안 |
 | 최대 전체 압축 시도 3회 | 초기 제안 |

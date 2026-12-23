@@ -1,5 +1,5 @@
 DIMEncode Windows x64 내부 검증용 / Internal testing only
-상업 배포 및 외부 전달 검토 미완료. Windows .NET 10 Desktop Runtime x64 필요.
+상업 배포 및 외부 전달 검토 미완료. Windows 11 22H2 이상 x64 내장 .NET Framework 4.8.1 사용.
 DIMEncode 자체 코드의 MIT 조건은 LICENSE에 있습니다.
 FFmpeg 및 FFprobe는 독립 실행 파일이며 LGPLv3 이상 조건이 적용됩니다.
 엔진과 외부 구성요소 고지는 licenses, 소스 및 빌드 절차는 sources에 있습니다.

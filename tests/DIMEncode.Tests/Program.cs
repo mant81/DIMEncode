@@ -7,7 +7,7 @@ static void Check(bool result, string message)
     if (!result) throw new Exception(message);
     Console.WriteLine("PASS " + message);
 }
-var temp = Directory.CreateTempSubdirectory();
+var temp = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
 try
 {
     var fake = new Fake();
@@ -36,7 +36,7 @@ try
     Check(changed.Jobs[0].State == Stage.Failed && changed.Jobs[0].Detail.StartsWith("E015"), "queued source replacement");
     if (args.Length == 0) return;
     var encoder = new Encoder(Path.GetFullPath(args[0]));
-    if (args.Length > 2)
+    if (args.Length > 2 && args[2].Length > 0)
     {
         var unsupported = Path.Combine(temp.FullName, "unsupported.mp4");
         File.Copy(args[2], unsupported);
@@ -52,7 +52,7 @@ try
     }
     var source = Path.Combine(temp.FullName, "한글 & (1).mp4");
     File.Copy(args[1], source);
-    byte[] Hash() => SHA256.HashData(File.ReadAllBytes(source));
+    byte[] Hash() { using var sha = SHA256.Create(); return sha.ComputeHash(File.ReadAllBytes(source)); }
     var before = Hash();
     var output = Directory.CreateDirectory(Path.Combine(temp.FullName, "compressed"));
     var collision = Path.Combine(output.FullName, Path.GetFileName(source));
@@ -63,10 +63,19 @@ try
         await encoder.Encode(source, null, u => { if (u.Stage == Stage.Validating) cancel.Cancel(); }, cancel.Token);
         throw new Exception("cancel ignored");
     }
-    catch (OperationCanceledException) { Check(output.GetFiles().Length == 1, "cancel cleanup"); }
+    catch (OperationCanceledException) { Check(output.GetFileSystemInfos().Length == 1, "cancel cleanup"); }
+    if (args.Length > 3)
+    {
+        try { await encoder.Encode(source, null, _ => { }, default); throw new Exception("invalid output accepted"); }
+        catch (Exception ex) when ((ex is IOException or Skip) && ex.Message.StartsWith(args[3]))
+        {
+            Check(output.GetFileSystemInfos().Length == 1 && before.SequenceEqual(Hash()), args[3] + " failure cleanup");
+        }
+        return;
+    }
     var result = await encoder.Encode(source, null, Console.WriteLine, default);
     Check(result.Vmaf >= 97 && result.Ssim >= .99 && result.Bytes <= new FileInfo(source).Length * .95 && File.Exists(result.Path), result.ToString());
-    Check(before.SequenceEqual(Hash()) && File.ReadAllText(collision) == "preserve" && output.GetFiles().Length == 2, "original hash, collision and cleanup");
+    Check(before.SequenceEqual(Hash()) && File.ReadAllText(collision) == "preserve" && output.GetFileSystemInfos().Length == 2, "original hash, collision and cleanup");
     try { await encoder.Encode(queue.Jobs[0].Source, null, _ => { }, default); throw new Exception("corruption accepted"); }
     catch (IOException e) when (e.Message.StartsWith("E004")) { Check(true, "corrupt input"); }
 }
@@ -74,13 +83,13 @@ finally { temp.Delete(true); }
 
 class Fake : IEncoder
 {
-    public TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource<bool> Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public List<int> Order = [];
     int active;
     public int Peak;
     public async Task<Result> Encode(string source, string? destination, Action<Update> report, CancellationToken token)
     {
-        if (Started.TrySetResult()) await Task.Delay(-1, token);
+        if (Started.TrySetResult(true)) await Task.Delay(-1, token);
         Peak = Math.Max(Peak, ++active);
         try
         {

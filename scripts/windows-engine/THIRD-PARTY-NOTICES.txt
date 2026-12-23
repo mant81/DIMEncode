@@ -1,0 +1,33 @@
+DIMEncode · 구성요소 및 사용 조건
+
+DIMEncode 자체 코드에는 루트 LICENSE의 MIT 조건이 적용됩니다.
+외부 구성요소의 저작권, 사용 조건 및 면책 조항은 각각 아래 파일에 있습니다.
+앱을 사용하기 위해 별도로 엔진을 설치하거나 소스를 빌드할 필요가 없습니다.
+
+FFmpeg 8.1.4 및 FFprobe (https://ffmpeg.org/)
+  Copyright (c) the FFmpeg developers
+  이 빌드는 GNU Lesser General Public License v3 or later를 적용합니다.
+  licenses/ffmpeg-LICENSE.md
+  licenses/ffmpeg-COPYING.LGPLv3
+  licenses/ffmpeg-COPYING.GPLv3
+
+SVT-AV1 (https://github.com/AOMediaCodec/SVT-AV1)
+  licenses/svt-LICENSE.md, licenses/svt-LICENSE-BSD2.md
+  licenses/svt-PATENTS.md
+  licenses/svt-third_party-fastfeat-LICENSE
+  licenses/svt-third_party-safestringlib-LICENSE
+
+dav1d (https://code.videolan.org/videolan/dav1d)
+  licenses/dav1d-COPYING, licenses/dav1d-doc-PATENTS
+
+VMAF 및 libsvm (https://github.com/Netflix/vmaf)
+  licenses/vmaf-LICENSE, licenses/libsvm.txt
+
+컴파일러 및 런타임 관련 고지
+  licenses/mingw-w64-common-copyright.txt
+  licenses/gcc-mingw-w64-base-copyright.txt
+
+sources 폴더에 엔진 소스 4종과 빌드 스크립트를 제공합니다.
+원본 URL과 SHA-256은 sources/sources.lock, 빌드 옵션은 sources/build-ffmpeg 및
+sources/config.h, sources/config_components.h에서 확인할 수 있습니다.
+이 패키지는 내부 시험용입니다. 특허 및 모델의 배포 권리 검토가 남아 있습니다.

@@ -1,0 +1,19 @@
+DIMEncode · Windows x64 내부 검증판
+자체 코드에는 상위 폴더의 MIT LICENSE가 적용됩니다.
+각 구성 요소의 이용 조건과 면책 내용은 이 폴더의 원문을 참조하세요.
+
+mp4-h264.exe
+  Eyevinn mp4ff · MIT · mp4ff-LICENSE.txt
+  Go runtime and standard library · go-copyright.txt
+mf-h264.exe
+  Netflix libvmaf · vmaf-LICENSE, vmaf-additional.txt, libsvm.txt
+  MinGW-w64, GCC runtime · mingw-w64-common.txt, gcc-mingw-w64-base.txt
+
+Windows Media Foundation은 운영체제의 기능을 호출합니다.
+스토어 출시를 위한 권리 및 호환성 검토는 진행 중입니다.
+
+추가 저작권 및 라이선스 원문은 h264-notices-supplement.txt에 있습니다.
+  mp4ff/bits · Copyright (c) 2017 Taichi Nakashima · MIT
+  mp4ff/mp4 · Copyright (c) 2015 Jean-François Bustarret · MIT
+  libvmaf/mkdirp · Copyright (c) 2013 Stephen Mathieson · MIT
+  Go 1.24.4 · Copyright 2009 The Go Authors. · BSD 3-Clause

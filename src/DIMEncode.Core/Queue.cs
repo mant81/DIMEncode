@@ -114,8 +114,13 @@ public sealed class QueueManager(IEncoder encoder) : Bindable
         {
             var dir = Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DIMEncode"));
             var file = new FileInfo(Path.Combine(dir.FullName, "jobs.log"));
-            if (file.Exists && file.Length > 1_000_000) file.MoveTo(file.FullName + ".1", true);
-            var code = job.Detail.StartsWith("E") && job.Detail.Length >= 4 ? job.Detail[..4] : "";
+            if (file.Exists && file.Length > 1_000_000)
+            {
+                var backup = file.FullName + ".1";
+                if (File.Exists(backup)) File.Replace(file.FullName, backup, null);
+                else file.MoveTo(backup);
+            }
+            var code = job.Detail.StartsWith("E") && job.Detail.Length >= 4 ? job.Detail.Substring(0, 4) : "";
             File.AppendAllText(Path.Combine(dir.FullName, "jobs.log"), $"{DateTimeOffset.Now:O} #{job.Number} {job.State} {code} {job.Output?.Vmaf} {job.Output?.Ssim}\n");
         }
         catch (IOException) { }

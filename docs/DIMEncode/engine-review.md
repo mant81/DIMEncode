@@ -49,3 +49,25 @@ BtbN 두 ZIP은 게시된 체크섬과 일치했다. 내장 설정에 --enable-v
 - ffprobe.exe SHA-256 bbbc66afb0797bed5226a775b07655a61c67fbe5bce46ecc2c50547dabe688b4
 - 앱은 영상 H.264, MPEG-4 Part 2, AV1과 오디오 AAC만 수용한다. MPEG-4 Part 2가 H.263 디코더를, MOV 출력이 AC-3 파서 등을 추가한다. 관련 특허 검토에 포함해야 한다.
 - 내부 패키지에 엔진 소스 4개, 구성 헤더, 빌드 스크립트와 주요 고지를 넣었다. VMAF 내장 모델 전체와 전이 의존성의 권리, 대응 소스 완전성, 국가별 특허 및 계약 검토가 남았다. 기존 앱 전용 배포 정책은 유지한다.
+
+## 4.8.1 동봉판 재검토
+
+동봉 자체가 금지된다는 근거는 발견하지 못했다. DIMEncode에만 MIT를 적용한다. FFmpeg 실행 파일은 독립 프로그램으로 취급하고 LGPLv3 이상 조건을 유지한다. GPLv3 전문은 LGPLv3가 해당 조건을 포함하기 때문에 제공한다. 외부 배포 완전 준수 판정은 유보한다.
+
+시험 ZIP SHA-256은 fe8c2280aac8bf3b171a471fcd6f52110dbf1d31b36f2038210956d75a32892a이다. 기존 검토 대상과 같은 엔진 두 개를 사용했다. 새 THIRD-PARTY-NOTICES.txt에서 구성별 원문 경로를 안내하고 dav1d/doc/PATENTS를 별도로 복사했다. 원본 소스 아카이브의 일반 파일 12,875개를 빌드 폴더와 비교해 내용 차이가 없음을 확인했다. 신규 생성 파일 및 모든 전이 의존성의 권리까지 보증하는 검사는 아니다.
+
+- FFmpeg, SVT-AV1 및 하위 fastfeat·safestringlib, dav1d, VMAF 및 libsvm의 주요 고지를 원본과 대조했다. MinGW 및 GCC 패키지 고지는 존재를 확인했다. 컴파일러 런타임 예외 적용과 개별 파일 고지의 완전성은 추가 검토 대상이다.
+- FFmpeg에 내장된 VMAF 모델 JSON 25개를 확인했다. 실제 사용 모델 하나에 한정해 권리를 판단해서는 안 된다. 전 모델 배포 권리 확인 또는 최소 모델만 넣은 재빌드가 필요하다.
+- AOMedia, Via LA, Sisvel, Access Advance 공개 사이트 요청은 HTTP 403으로 차단됐다. 첨부된 AOMedia 특허 조건 외 현재 요율·국가별 특허 실시 허락은 확정하지 않았다. 외부에 제공하기 전 판매 지역과 계약을 기준으로 검토한다.
+
+### 대체 후보 검토 범위
+
+| 후보 | 확인 사항 |
+|---|---|
+| [MediaInfoLib](https://github.com/MediaArea/MediaInfoLib/blob/master/License.html) 및 [ZenLib](https://github.com/MediaArea/ZenLib/blob/master/License.txt) | 각각 BSD 2조항과 zlib 계열. 분석 용도이며 선택 기능의 의존성 별도 확인 필요 |
+| [L-SMASH v2.14.5](https://github.com/l-smash/l-smash/tree/v2.14.5) | ISC 계열 허가문. 이 태그에서 av01 및 av1C 처리 근거를 확인하지 못해 AV1 MP4 경로 채택 보류 |
+| [OpenH264](https://github.com/cisco/openh264/blob/master/LICENSE) | BSD 2조항. 별도 Cisco 바이너리의 특허 조건을 자체 배포에 그대로 적용할 수 있다고 가정하지 않는다 |
+| [libaom 미러](https://github.com/mozilla/aom/blob/master/LICENSE) | 미러의 BSD 계열 원문만 확인. 최신 공식 버전 및 특허 조건 승인 근거로 사용하지 않는다 |
+| Windows Media Foundation | OS API 사용 후보. Windows 구성요소 자체를 동봉하지 않으며 코덱별 지원 여부는 실기기 검증 필요 |
+
+위 대체 후보는 현재 패키지에 추가하지 않았다.

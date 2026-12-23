@@ -1,6 +1,7 @@
 """Verify an extracted internal Windows package. Run with Python 3.11+."""
 from pathlib import Path
 import hashlib
+import notices
 import subprocess
 import sys
 
@@ -9,7 +10,7 @@ expected = {}
 for line in (root / "SHA256SUMS").read_text().splitlines():
     sha, name = line.split("  ", 1)
     expected[name] = sha
-required = {"DIMEncode.exe", "LICENSE", "engine/ffmpeg.exe", "engine/ffprobe.exe",
+required = {"THIRD-PARTY-NOTICES.txt", "DIMEncode.exe", "LICENSE", "engine/ffmpeg.exe", "engine/ffprobe.exe",
             "sources/build.sh", "sources/sources.lock", "licenses/ffmpeg-COPYING.GPLv3",
             "licenses/ffmpeg-COPYING.LGPLv3", "licenses/svt-PATENTS.md",
             "licenses/vmaf-LICENSE", "licenses/dav1d-COPYING"}
@@ -25,6 +26,8 @@ for path in root.rglob("*"):
 if expected != actual:
     sys.exit("Package file inventory or checksum mismatch")
 print("PASS package checksums (integrity only)")
+
+notices.check(root)
 
 for tool in ["ffmpeg", "ffprobe"]:
     program = root / "engine" / (tool + ".exe")

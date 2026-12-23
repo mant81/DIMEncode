@@ -4,3 +4,7 @@ obj/
 *.user
 engine/
 publish/
+publish-net481/
+
+__pycache__/
+DIMEncode-net481-*.zip

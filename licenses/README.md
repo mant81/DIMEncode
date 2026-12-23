@@ -1,7 +1,11 @@
 # 외부 구성요소 및 배포 범위
 
 - 개발용 [mant81/my_harness](https://github.com/mant81/my_harness/tree/2645d972206c10adcee7fdb643033219e5d1f7ca) 1.9.2, Copyright 2025 robin. Apache-2.0 원문은 ../.agents/skills/myharness/LICENSE에 있다. skills/myharness와 DIMEncode 하네스의 복사된 scripts·references에 적용된다. 전용 역할과 절차는 이 저장소에서 작성했다. 빌드 결과에 포함하지 않는다.
-- [Microsoft .NET](https://github.com/dotnet/runtime) win-x64 apphost 10.0.16의 MIT 및 제3자 고지를 이 폴더에서 실행 파일과 함께 복사한다. Windows Desktop Runtime 10은 별도 설치한다. 버전 변경 시 패키지 고지와 검사 기준을 재검토한다.
+- Windows 11 22H2 이상에 기본 포함된 .NET Framework 4.8.1을 사용한다. 참조 어셈블리는 빌드 전용이다. 기존 DotNet 고지 파일은 이전 .NET 10 앱 호스트 관련 기록이며 새 패키지에는 해당 호스트를 포함하지 않는다.
+- 현재 Store 검증판에는 mp4ff(MIT), Go 런타임, libvmaf와 컴파일러 런타임이 포함된다. native/store/notices.py가 원문을 수집한다. 앱의 오픈소스 고지 버튼으로 확인할 수 있다. 고지 초안의 완전성, VMAF 모델과 H.264 특허 조건, 배포국별 권리, Store 계약 검토 전까지 외부 출시를 보류한다.
+
+## 아래 내용은 이전 FFmpeg 시험판 기록
+
 - FFmpeg, FFprobe, SVT-AV1, dav1d, libvmaf와 모델은 내부 시험판에만 포함하고 정식 배포에서 제외한다. Linux 테스트 도구는 BtbN FFmpeg-Builds n8.1 linux64-lgpl, 아카이브 SHA-256 aadc5bb104847bbd234a4a7900b3b737082a0196e0a020275df1562c78bb79b0. ffmpeg -L 기준 LGPL-3.0-or-later. 이 확인은 다른 빌드에 적용되지 않는다.
 
 ## 엔진 동봉 전 확인
