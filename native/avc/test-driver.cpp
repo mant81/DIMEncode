@@ -2,6 +2,7 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <string>
 int main(int argc,char** argv) {
     try {
         if(argc!=8) throw std::runtime_error("width height rate scale bps input output");

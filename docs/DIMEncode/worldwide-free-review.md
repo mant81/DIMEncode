@@ -1,5 +1,7 @@
 # Windows H.264 무료 배포 검토
 
+> **이전 Windows 인코더 시험판 기록** · 아래 문의 초안은 현재 제품에 사용하지 않는다. 현행 빌드는 자체 AVC 인코더를 동봉한다. [현재 배포 권리 검토와 문의 문안](copyright-review.md)을 참조한다.
+
 범위는 Microsoft Store 전 세계 무료 배포, 광고와 인앱 결제 없음, DIMEncode 자체 소스 MIT다. 로컬에서 사용자가 선택한 파일을 처리하며 서비스가 영상을 전달하지 않는다. 검증본 DIMEncode-H264-notices-internal.zip의 SHA-256은 `d6c500fc6701b2ad13de8d9a30a25ae6237aaacf88183f1f182a94b224ff1cdf`이다.
 
 ## 확인한 내용

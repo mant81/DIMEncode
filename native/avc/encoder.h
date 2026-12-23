@@ -65,22 +65,31 @@ class Encoder {
         }
         return b;
     }
-    Block motionBlock(const std::vector<Block>& previous, unsigned x, unsigned y,
-                      int dx, int dy) const {
-        Block result{};
+    bool matchMotion(const std::vector<Block>& previous, unsigned x, unsigned y,
+                     int dx, int dy, const Block& src, unsigned tolerance, Block& result) const {
+        if (!dx && !dy) {
+            const auto& stationary=previous[y*cols+x];
+            if (!close(src,stationary,tolerance)) return false;
+            result=stationary;
+            return true;
+        }
         for (unsigned plane=0; plane<3; ++plane) {
             int side=plane?8:16, shift=plane?1:0;
-            int planeWidth=int(w)>>shift, planeHeight=int(h)>>shift;
+            // Motion compensation uses the coded picture before display cropping.
+            int planeWidth=int(cols)*side, planeHeight=int(rows)*side;
             int left=int(x)*side+dx/(1<<shift), top=int(y)*side+dy/(1<<shift);
             for(int row=0;row<side;++row) for(int col=0;col<side;++col) {
                 int px=std::clamp(left+col,0,planeWidth-1);
                 int py=std::clamp(top+row,0,planeHeight-1);
                 int k=(py/side)*int(cols)+px/side;
                 unsigned offset=plane?256+64*(plane-1):0;
-                result[offset+row*side+col]=previous[k][offset+(py%side)*side+px%side];
+                unsigned pos=offset+row*side+col;
+                auto sample=previous[k][offset+(py%side)*side+px%side];
+                if (unsigned(std::abs(int(src[pos])-int(sample)))>tolerance) return false;
+                result[pos]=sample;
             }
         }
-        return result;
+        return true;
     }
     static bool close(const Block& a,const Block& b,unsigned tolerance) {
         for(size_t i=0;i<a.size();++i)
@@ -134,15 +143,13 @@ public:
                 const bool zeroSkip=!x || !y || (a.inter && !a.x && !a.y) ||
                                      (top.inter && !top.x && !top.y) || (!pred.x && !pred.y);
                 bool matched=false;
-                // Even-pixel vectors retain integer chroma alignment. Search
-                // near the predictor first, then expand to larger displacements.
-                const int steps[]{0,2,-2,4,-4,8,-8,16,-16,32,-32};
+                // Even-pixel vectors retain integer chroma alignment.
+                static constexpr int steps[]{0,2,-2,4,-4,6,-6,8,-8,10,-10,12,-12,14,-14,16,-16};
+                Block candidate;
                 for(int dy:steps) {
                     if(matched) break;
                     for(int dx:steps) {
-                        if((dx || dy) && std::max(std::abs(dx),std::abs(dy))>16) continue;
-                        Block candidate=motionBlock(previous,x,y,dx,dy);
-                        if(!close(src,candidate,tolerance)) continue;
+                        if(!matchMotion(previous,x,y,dx,dy,src,tolerance,candidate)) continue;
                         if(!dx && !dy && zeroSkip) ++skipped;
                         else {
                             b.ue(skipped); skipped=0;
