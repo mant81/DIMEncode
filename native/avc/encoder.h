@@ -65,6 +65,23 @@ class Encoder {
         }
         return b;
     }
+    Block motionBlock(const std::vector<Block>& previous, unsigned x, unsigned y,
+                      int dx, int dy) const {
+        Block result{};
+        for (unsigned plane=0; plane<3; ++plane) {
+            int side=plane?8:16, shift=plane?1:0;
+            int planeWidth=int(w)>>shift, planeHeight=int(h)>>shift;
+            int left=int(x)*side+dx/(1<<shift), top=int(y)*side+dy/(1<<shift);
+            for(int row=0;row<side;++row) for(int col=0;col<side;++col) {
+                int px=std::clamp(left+col,0,planeWidth-1);
+                int py=std::clamp(top+row,0,planeHeight-1);
+                int k=(py/side)*int(cols)+px/side;
+                unsigned offset=plane?256+64*(plane-1):0;
+                result[offset+row*side+col]=previous[k][offset+(py%side)*side+px%side];
+            }
+        }
+        return result;
+    }
     static bool close(const Block& a,const Block& b,unsigned tolerance) {
         for(size_t i=0;i<a.size();++i)
             if(unsigned(std::abs(int(a[i])-int(b[i])))>tolerance) return false;
@@ -117,22 +134,22 @@ public:
                 const bool zeroSkip=!x || !y || (a.inter && !a.x && !a.y) ||
                                      (top.inter && !top.x && !top.y) || (!pred.x && !pred.y);
                 bool matched=false;
-                // Integer-pixel motion on the macroblock grid keeps both chroma
-                // planes aligned. Prefer the zero vector on ties.
-                for (int radius=0;radius<=2 && !matched;++radius) {
-                    for(int dy=-radius;dy<=radius && !matched;++dy) for(int dx=-radius;dx<=radius;++dx) {
-                        if(std::max(std::abs(dx),std::abs(dy))!=radius) continue;
-                        int sx=int(x)+dx, sy=int(y)+dy;
-                        if(sx<0 || sy<0 || sx>=int(cols) || sy>=int(rows)) continue;
-                        const Block& candidate=previous[unsigned(sy)*cols+unsigned(sx)];
+                // Even-pixel vectors retain integer chroma alignment. Search
+                // near the predictor first, then expand to larger displacements.
+                const int steps[]{0,2,-2,4,-4,8,-8,16,-16,32,-32};
+                for(int dy:steps) {
+                    if(matched) break;
+                    for(int dx:steps) {
+                        if((dx || dy) && std::max(std::abs(dx),std::abs(dy))>16) continue;
+                        Block candidate=motionBlock(previous,x,y,dx,dy);
                         if(!close(src,candidate,tolerance)) continue;
-                        if(!radius && zeroSkip) ++skipped;
+                        if(!dx && !dy && zeroSkip) ++skipped;
                         else {
                             b.ue(skipped); skipped=0;
                             b.ue(0); // P_L0_16x16, single reference
-                            b.se(dx*64-pred.x); b.se(dy*64-pred.y); b.ue(0);
+                            b.se(dx*4-pred.x); b.se(dy*4-pred.y); b.ue(0);
                         }
-                        motion[k]={dx*64,dy*64,true};
+                        motion[k]={dx*4,dy*4,true};
                         ref[k]=candidate; matched=true; break;
                     }
                 }
